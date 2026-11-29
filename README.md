@@ -10,7 +10,7 @@ A guided Streamlit prototype for deciding which product promotion groups to prom
 2. Set the total promotion-slot limits and, if needed, expand the capacity, timing, funding and financial-priority controls.
 3. Select **Generate promotion plans**. Allow up to 60 seconds of search per scenario, plus startup and forecasting; the request timeout is 210 seconds.
 4. Read **Decision summary**, then open **Promotion calendar** for dates, offers and a downloadable action list.
-5. Use **Forecast & rule checks** to inspect WAPE/MAPE, actual-versus-forecast sales and 14 independent calendar checks. **Help & data guide** explains terms and file requirements.
+5. Use **Forecast & rule checks** to inspect WAPE/MAPE, actual-versus-forecast sales and 14 independent calendar checks. Essential guidance appears beside the controls; sample files remain available in the sidebar.
 
 The opening results are explicitly labelled **saved synthetic examples**. Sidebar edits do not apply until a new run is generated. After a new run, changing inputs produces a warning that the displayed results belong to the previous run. The run-record JSON export includes applied settings, data, results and, for new runs, time, input fingerprint and package versions. There is no persistent scenario database.
 

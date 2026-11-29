@@ -70,7 +70,7 @@ class InterfaceTests(unittest.TestCase):
         return AppTest.from_file(str(ROOT/'streamlit_app.py'),default_timeout=30).run()
     def test_first_visit(self):
         at=self.app();self.assertFalse(at.exception)
-        self.assertEqual([t.label for t in at.tabs],['Decision summary','Promotion calendar','Forecast & rule checks','Help & data guide'])
+        self.assertEqual([t.label for t in at.tabs],['Decision summary','Promotion calendar','Forecast & rule checks'])
         self.assertTrue(any('saved synthetic' in x.value for x in at.info))
     def test_custom_uploads_required(self):
         at=self.app();at.radio(key='data_mode').set_value('Use my own data').run();at.button[0].click().run()

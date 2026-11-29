@@ -22,3 +22,17 @@ The original saved pilot remains unchanged and explicitly labelled. Its cap-25 s
 ## Reproduce
 
 Install `requirements.txt`; run `python -m unittest test_planner -v`. For a new end-to-end sample solve, choose Explore sample business with documented default settings and Generate promotion plans. Download the run-record JSON and individual calendar-check CSVs. Record the GitHub commit and deployment build alongside any team acceptance evidence.
+
+## Hosted verification
+
+The guided interface was published in GitHub code commit `f7207a59cb2efe6dc4c55753cd3d7e06a3ef4e96` and verified on the existing Streamlit URL on 29 November 2026. Build `2026.11.29-guided-planner` is visible in the app. A fresh hosted cap-16 run completed at 2026-11-29T04:51:16+00:00 with OPTIMAL status, objective 941335.4436654851, search time 1.0050 seconds and zero relative bound gap. Its exported JSON was independently checked: all 14 calendar rules passed. Hosted packages: OR-Tools 9.15.6755, LightGBM 4.7.0, pandas 3.1.1 and NumPy 2.5.5.
+
+Downloaded and read the live exports: the original cap-25 PepsiCo promotion list contains 16 promotion rows; the full calendar contains 96 rows across both owners. Verified the help/column-guide view, 8 MB uploader labels, missing-file guidance, unapplied-settings warning and restoration of saved examples. The app was left in sample mode with the original default comparisons.
+
+Additional fixture runs passed: the documented TINY fixture matched independent enumeration (Base–Promotion–Promotion–Base, score 3725); the pressure fixture produced exactly 950 focal units in each week; controlled status probes returned calendars and invoked VerifySolution only for OPTIMAL/FEASIBLE. Controlled probes do not reproduce real timeout or unbounded search. These checks are separate from the 12 regression tests and do not establish a complete 30-case acceptance pass rate.
+
+`PromoAI_Test_Support.zip` contains those executable fixtures, the acceptance-record template, and synthetic run evidence. Extract it and follow its README.
+
+## Final interface refinement
+
+At the user’s request, the Help & data guide tab was removed. The final interface has three tabs: Decision summary, Promotion calendar, and Forecast & rule checks. Essential field guidance and sample downloads remain beside the controls. The 12 regression tests passed again after this change; optimization mathematics are unchanged.

@@ -149,7 +149,7 @@ def planning_controls():
                 path = ROOT / "data" / name
                 if path.exists():
                     st.download_button(f"Download {name}", path.read_bytes(), name, key=f"sample_{name}")
-            st.caption("The full input guide is in the Help & data guide tab.")
+            st.caption("Keep the sample column names and use UTF-8 CSV files. Dates use YYYY-MM-DD; discounts use fractions such as 0.10. Include Base for every future product-week.")
         return pending
 
 
@@ -353,51 +353,6 @@ def run_details(data, settings):
         st.download_button("Download results and applied settings · JSON", json.dumps(data, indent=2, default=str), "promoai_run_record.json", "application/json")
 
 
-def help_view():
-    st.subheader("Start here — no optimization background needed")
-    st.write("**Your decision:** Which product groups should PepsiCo promote, which offer should each receive, and in which week?")
-    st.write("**First visit:** Choose Explore sample business. Open Decision summary to compare the saved plans, then Promotion calendar to see the weekly actions. Change business rules in the sidebar and select Generate promotion plans to calculate a new plan.")
-    st.table(pd.DataFrame([
-        ("Product promotion group (PPG)", "Products managed under one promotion decision. The sample labels include manufacturer, product and pack size."),
-        ("Base", "Regular-price sales; no promotion slot is used."),
-        ("Slot", "One product group on promotion for one week. Two groups for three weeks use six slots."),
-        ("Fixed commitment", "An agreed weekly assignment the optimizer must keep, including any committed Base weeks."),
-        ("Forecast units", "Expected sales under the selected calendar. Fractional units are valid expectations, not an instruction to sell part of a pack."),
-        ("Promotion funding / trade spend", "PepsiCo's modeled contribution to promotion costs. It is limited by the funding budget."),
-        ("Objective score", "A weighted sum of manufacturer and retailer revenue and margin. Higher is preferred within the same settings. It is not profit."),
-        ("Valid but unproven", "All model rules are met, but a higher-scoring solution may exist."),
-        ("Infeasible", "No calendar satisfies all the supplied rules together; at least one conflict must be resolved.")
-    ], columns=["Term", "In everyday language"]))
-    st.markdown("#### How a plan is built")
-    st.write("**History and eligible offers → LightGBM demand estimates → Google OR-Tools / SCIP calendar optimization → business review and implementation.**")
-    st.write("The optimizer compares complete calendars, including how other same-segment product discounts affect demand. It maximizes the weighted financial score while respecting limits. Funding and sales units are not separate minimization/maximization objectives.")
-    with st.expander("Technical example · why forecast demand can change"):
-        st.write("Suppose a Cola offer has fixed forecasts of 1,000 units at 5% average peer discount and 900 units at 10%. At 7.5%, the MILP interpolates between neighbouring points.")
-        st.latex(r"0.5(1000)+0.5(900)=950\ \text{expected units}")
-        st.write("LightGBM supplies five fixed pressure points per eligible offer before solving. SCIP selects offers and adjacent-interval weights. All totals use unrounded expected units.")
-    st.markdown("#### Prepare your own business data")
-    st.caption("Use UTF-8 CSVs with the exact sample column names. The manufacturer marked owned=1 is labelled PepsiCo in this case prototype. Keep its identity consistent across your upload.")
-    requirements = [
-        ("history.csv", "week_start, group, segment, offer, units, discount, peer_discount, shelf_price, holiday", "One observed offer per product-week; at least 12 historical weeks. Include training examples for each future product–offer combination."),
-        ("offers.csv", "week_start, group, segment, offer, owned, discount, shelf_price, holiday, pepsi_unit_revenue, pepsi_unit_margin, retail_unit_revenue, retail_unit_margin, trade_spend_per_unit", "One eligible option per product–week–offer. Include Base for every product-week. Future dates must be consecutive weekly dates after history."),
-        ("locks.json", '[["group", week_number, "offer"], ...]', "Use planning week numbers starting at 1. Fix a competitor assignment wherever a discounted competitor option is eligible. Identical duplicates are counted once; conflicting assignments are rejected.")]
-    for name, columns, rule in requirements:
-        with st.expander(name):
-            st.code(columns, language=None)
-            st.write(rule)
-            path = ROOT / "data" / name
-            if path.exists():
-                st.download_button(f"Get {name} template", path.read_bytes(), name, key=f"guide_{name}")
-                if name.endswith("csv"):
-                    st.dataframe(pd.read_csv(path).head(3), hide_index=True, width="stretch")
-                else:
-                    st.json(json.loads(path.read_text())[:3])
-    st.caption("Dates: YYYY-MM-DD. Discounts: fractions such as 0.10. holiday and owned: 0 or 1. Money: ₹ per unit, using consistent business definitions. Competitor PepsiCo revenue, margin and funding must be zero. Negative sales, missing fields and invalid eligibility are rejected.")
-    st.markdown("#### Scope and limitations")
-    st.write("This is a decision-support prototype using synthetic pilot data. LightGBM extends the proposal's supplied forecasts. PricingAI, stock planning, business approvals and in-store execution are outside scope. Real-data forecast accuracy and business uplift have not been established.")
-    st.markdown(f"[Read the project report]({REPORT}) · [Read the case paper]({PAPER}) · [Source code](https://github.com/yashkishoresingh16-del/PromoAI-Planner_Final)")
-
-
 def main():
     st.set_page_config(page_title="PromoAI · Promotion planning", page_icon="📊", layout="wide")
     st.markdown("""<style>
@@ -427,20 +382,18 @@ h1 {letter-spacing:-.025em;} h2,h3 {letter-spacing:-.01em;}
     source = data.get("run_info", {}).get("source", "Unknown source")
     st.caption(f"{source} · One retailer · {len(data['catalog'])} product groups · {len({o['week_start'] for o in data['offers']})} planning weeks")
     if st.session_state.applied_signature is None:
-        st.info("You are viewing saved synthetic example plans. Sidebar edits do not change these results until you select Generate promotion plans. New to the app? Open Help & data guide.")
+        st.info("You are viewing saved synthetic example plans. Sidebar edits do not change these results until you select Generate promotion plans. Start with Decision summary, then open Promotion calendar for the weekly actions.")
     elif pending != st.session_state.applied_signature:
         st.warning("Settings or files have changed. The results below still belong to the previous run. Select Generate promotion plans to apply your changes, or inspect Applied settings & run record.")
     st.caption("1 · Set data and business rules in the sidebar     →     2 · Generate plans     →     3 · Compare outcomes and download the weekly action list")
     run_details(data, settings)
-    summary, calendar, validation, help_tab = st.tabs(["Decision summary", "Promotion calendar", "Forecast & rule checks", "Help & data guide"])
+    summary, calendar, validation = st.tabs(["Decision summary", "Promotion calendar", "Forecast & rule checks"])
     with summary:
         overview(data, calendars, committed, settings)
     with calendar:
         calendar_view(data, calendars, committed)
     with validation:
         validation_view(data, calendars, locks, settings)
-    with help_tab:
-        help_view()
     st.caption(f"PromoAI · Group 09 · IIM Amritsar · Build {BUILD}")
 
 
