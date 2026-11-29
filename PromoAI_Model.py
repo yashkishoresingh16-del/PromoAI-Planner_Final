@@ -3,6 +3,7 @@ Run: python PromoAI_Model.py
 """
 import argparse
 import json
+import time
 from pathlib import Path
 from itertools import product
 
@@ -221,7 +222,9 @@ def optimize(model, cap, pepsi_cap, pepsi_floor, retailer_floor, share_floor,
     for i, coefficient in enumerate(objective):
         goal.SetCoefficient(variables[i], -coefficient)
     goal.SetMaximization()
+    search_started = time.perf_counter()
     status = solver.Solve()
+    search_seconds = time.perf_counter() - search_started
     labels = {solver.OPTIMAL: "OPTIMAL", solver.FEASIBLE: "FEASIBLE (not proven optimal)",
               solver.INFEASIBLE: "INFEASIBLE", solver.NOT_SOLVED: "NOT SOLVED",
               solver.ABNORMAL: "ABNORMAL", solver.UNBOUNDED: "UNBOUNDED"}
@@ -251,6 +254,12 @@ def optimize(model, cap, pepsi_cap, pepsi_floor, retailer_floor, share_floor,
     metrics["PepsiCo share of retail revenue"] = owned_retail_revenue / total[2] if total[2] else np.nan
     metrics["Active promotion weeks"] = sum(offer != "Base" for _, _, offer in chosen)
     metrics["Forecast volume"] = calendar.forecast_units.sum()
+    # Diagnostics describe solver certainty; they do not change the objective or constraints.
+    metrics["Solver seconds"] = search_seconds
+    bound = goal.BestBound()
+    if np.isfinite(bound):
+        metrics["Best objective bound"] = bound
+        metrics["Relative optimality gap"] = max(0., bound - goal.Value()) / max(abs(goal.Value()), 1e-10)
     return message, calendar, metrics
 
 

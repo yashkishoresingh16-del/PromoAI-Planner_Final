@@ -1,6 +1,9 @@
 """Local HTTP entry point for the PromoAI dashboard and Python solver."""
 import csv
+from datetime import datetime, timezone
 from functools import partial
+import hashlib
+from importlib.metadata import version
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -10,6 +13,8 @@ import sys
 from tempfile import TemporaryDirectory
 from threading import Semaphore
 import webbrowser
+
+from planner_insights import BUILD, parse_settings
 
 ROOT = Path(__file__).resolve().parent
 MAX_BYTES = 8_000_000
@@ -24,6 +29,7 @@ def read_csv(path):
 
 
 def solve(inputs):
+    parse_settings(inputs)
     custom = bool(inputs.get("history"))
     if custom != bool(inputs.get("offers")):
         raise ValueError("Upload history and eligible offers together.")
@@ -44,6 +50,17 @@ def solve(inputs):
         locks = json.loads(locks_file.read_text())
         if not isinstance(locks, list) or any(not isinstance(lock, list) or len(lock) != 3 for lock in locks):
             raise ValueError("Locks must be a JSON list of [group, week, offer] rows.")
+        unique_locks = {}
+        for group, week, offer in locks:
+            if not isinstance(group, str) or type(week) is not int or week < 1 or not isinstance(offer, str):
+                raise ValueError("Each commitment needs a product-group name, positive whole-number planning week and offer name.")
+            if (group, week) in unique_locks and unique_locks[group, week] != offer:
+                raise ValueError(f"Conflicting commitments for {group}, week {week}. Keep one agreed offer.")
+            unique_locks[group, week] = offer
+        locks = [[g, w, o] for (g, w), o in unique_locks.items()]
+        # Normalize identical duplicates before passing commitments to the model and dashboard.
+        normalized_locks_file = work / "normalized_locks.json"
+        normalized_locks_file.write_text(json.dumps(locks), encoding="utf-8")
         groups = {row["group"]: {"group": row["group"], "owned": row["owned"]} for row in offers}
         dates = sorted({row["week_start"] for row in offers})
         week_by_date = {date: index for index, date in enumerate(dates, 1)}
@@ -53,7 +70,7 @@ def solve(inputs):
             raise ValueError("Lock a competitor offer for every week where it has an eligible discount.")
         output = work / "results"
         cmd = [sys.executable, str(ROOT / "PromoAI_Model.py"), "--history", str(source / "history.csv"),
-               "--offers", str(source / "offers.csv"), "--locks", str(locks_file),
+               "--offers", str(source / "offers.csv"), "--locks", str(normalized_locks_file),
                "--output-dir", str(output)]
         for key in FIELDS:
             values = inputs[key].split()
@@ -74,7 +91,18 @@ def solve(inputs):
                 scenario["calendar"] = read_csv(output / f"calendar_cap_{cap}.csv")
                 scenario["metrics"] = {r[""]: float(r["value"]) for r in read_csv(output / f"metrics_cap_{cap}.csv")}
             scenarios[cap] = scenario
-        return {"catalog": list(groups.values()), "offers": offers, "locks": locks,
+        history_rows = read_csv(source / "history.csv")
+        history_weeks = sorted({r["week_start"] for r in history_rows})
+        test_weeks = max(2, len(history_weeks) // 8)
+        run_info = {"source": "Custom data · new run" if custom else "Synthetic sample · new run",
+                    "build": BUILD, "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    "settings": {key: inputs[key] for key in FIELDS},
+                    "input_fingerprint": hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest(),
+                    "packages": {name: version(name) for name in ("ortools", "lightgbm", "pandas", "numpy")},
+                    "history": {"rows": len(history_rows), "weeks": len(history_weeks),
+                                "train_weeks": len(history_weeks) - test_weeks, "test_weeks": test_weeks,
+                                "test_start": history_weeks[-test_weeks], "test_end": history_weeks[-1]}}
+        return {"catalog": list(groups.values()), "offers": offers, "locks": locks, "run_info": run_info,
                 "scenarios": scenarios, "forecast_holdout": read_csv(output / "forecast_holdout.csv"),
                 "summary": "\n".join(process.stdout.splitlines()[:2])}
 

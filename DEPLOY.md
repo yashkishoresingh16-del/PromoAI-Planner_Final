@@ -28,3 +28,9 @@ is feasible with optimality unproven. Cap 16 is optimal and cap 8 is infeasible.
 
 For a public classroom deployment, use synthetic data. Control repository
 and app access before uploading confidential business information.
+
+## Guided interface release (29 November 2026)
+
+Use `streamlit_app.py` as the entry point. Keep `planner_insights.py` alongside `app.py` and `PromoAI_Model.py`; all three modules are required. Install the updated requirements (Streamlit 1.55 or later). The eight-MB uploader setting is per widget; the wrapper additionally enforces an 8,000,000-byte combined limit.
+
+The initial sample results remain the original saved references. Generate a new plan to obtain fresh solver diagnostics and a downloadable run record. All four tabs, sample/custom data selection and the filtered action-list export are provided by the guided Streamlit interface. `test_planner.py` and `VALIDATION.md` contain the executed regression checks and their limits.
